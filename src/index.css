@@ -1,0 +1,362 @@
+:root {
+  --color-navy: #123a5c;
+  --color-navy-dark: #0c2740;
+  --color-primary: #1e88e5;
+  --color-danger: #e5393b;
+  --color-bg: #f2f4f6;
+  --color-white: #ffffff;
+  --color-border: #e1e5ea;
+  --color-text: #223142;
+  --color-text-muted: #667180;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.error-box {
+  background: #fde1e1;
+  color: #b71c1c;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.ok-box {
+  background: #d7f3e3;
+  color: #1c7a45;
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+/* ---------------------------------------------------------------------
+   Login
+   --------------------------------------------------------------------- */
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.login-card {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 18px rgba(18, 58, 92, 0.12);
+  padding: 32px;
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.login-card h1 {
+  margin: 0;
+  color: var(--color-navy);
+}
+
+.login-card .subtitle {
+  margin: 0 0 16px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.login-card label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-top: 6px;
+}
+
+.login-card input {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  margin-top: 4px;
+}
+
+.login-card button {
+  margin-top: 18px;
+  background: var(--color-navy);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 12px;
+  font-weight: 600;
+}
+
+.login-card button:disabled {
+  opacity: 0.6;
+}
+
+/* ---------------------------------------------------------------------
+   Dashboard
+   --------------------------------------------------------------------- */
+.dashboard {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px 16px 60px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  color: var(--color-navy);
+}
+
+.topbar div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--color-navy);
+  color: var(--color-navy);
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 4px 2px 10px;
+  color: var(--color-navy);
+}
+
+.section-header .muted {
+  font-size: 13px;
+}
+
+.filtros {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 18px rgba(18, 58, 92, 0.08);
+  padding: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-bottom: 20px;
+}
+
+.filtros > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.filtros label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.filtros select,
+.filtros input {
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  min-width: 160px;
+}
+
+.filtros button {
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 10px 18px;
+  font-weight: 600;
+  height: 38px;
+}
+
+.filtros button:disabled {
+  opacity: 0.6;
+}
+
+.resultados {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cita-card {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 18px rgba(18, 58, 92, 0.08);
+  padding: 14px 16px;
+}
+
+.cita-card__resumen {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cita-card__form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cita-card__form label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin-top: 6px;
+}
+
+.cita-card__form select,
+.cita-card__form textarea {
+  padding: 9px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.cita-card__form textarea {
+  min-height: 60px;
+  resize: vertical;
+}
+
+.cita-card__form button {
+  margin-top: 12px;
+  background: var(--color-navy);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 10px;
+  font-weight: 600;
+}
+
+.cita-card__form button:disabled {
+  opacity: 0.6;
+}
+
+/* Reprogramación con varias opciones: lista de checkboxes de horarios */
+.opciones-horario__lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.opciones-horario__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--color-gray-bg, #f2f7fa);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 7px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.opciones-horario__item input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.btn-small {
+  padding: 6px 10px;
+  font-size: 12px;
+  margin: 4px 0 10px;
+}
+
+/* Mini formulario para crear un nuevo horario dentro del panel de reprogramar */
+.crear-horario-form {
+  background: var(--color-gray-bg, #f2f7fa);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  padding: 10px;
+  margin: 4px 0 10px;
+}
+.crear-horario-form__row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.crear-horario-form__row + .crear-horario-form__row {
+  margin-top: 10px;
+}
+.crear-horario-form label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  display: block;
+  margin-bottom: 4px;
+}
+.crear-horario-form input {
+  padding: 7px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.crear-horario-form button {
+  background: var(--color-navy);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.crear-horario-form button:disabled {
+  opacity: 0.6;
+}
+
+/* Sección independiente del dashboard para crear horarios sueltos */
+.crear-horario-toggle {
+  margin-bottom: 16px;
+}
+
+.crear-horario-seccion {
+  margin-bottom: 16px;
+}
+.crear-horario-seccion__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.crear-horario-seccion__header strong {
+  color: var(--color-navy);
+}
