@@ -8,8 +8,7 @@ export function buscarHorarios(params) {
 
 // Crea un nuevo cupo para un médico (para tener con qué ofrecer opciones
 // de reprogramación cuando no hay suficientes horarios ya cargados).
-export function crearHorario({ cmpMedico, fecha, horaInicio, horaFin }) {
-  return client
-    .post('/api/v1/horarios', { cmpMedico, fecha, horaInicio, horaFin })
-    .then((r) => r.data);
+// Solo hora de inicio: la duración de la atención no se conoce de antemano.
+export function crearHorario({ cmpMedico, fecha, horaInicio }) {
+  return client.post('/api/v1/horarios', { cmpMedico, fecha, horaInicio }).then((r) => r.data);
 }

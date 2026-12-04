@@ -1,16 +1,10 @@
 import client from './client';
 
-// HU-11: citas activas (PENDIENTE/CONFIRMADA) de un médico en un rango de
-// fechas — para encontrar cuáles hay que reprogramar (ej. médico de
-// vacaciones esos días) o cuáles todavía hay que confirmar telefónicamente.
+// HU-11: citas por atender de un médico en un rango de
+// fechas, para encontrar cuáles hay que reprogramar (ej. médico de
+// vacaciones esos días).
 export function buscarCitasPorMedico(cmpMedico, desde, hasta) {
   return client.get('/api/v1/citas/admin/buscar', { params: { cmpMedico, desde, hasta } }).then((r) => r.data);
-}
-
-// El paciente ya no confirma su propia cita: el área administrativa llama
-// por teléfono al asegurado y, una vez que contesta, confirma desde acá.
-export function confirmarCita(idCita) {
-  return client.patch(`/api/v1/citas/${idCita}/confirmar`).then((r) => r.data);
 }
 
 // Propone una o varias opciones de horario para la cita. Queda

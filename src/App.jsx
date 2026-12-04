@@ -1,9 +1,30 @@
 import { useEffect, useState } from 'react';
+import { LogOut, Plus, UserRound } from 'lucide-react';
 import * as authApi from './api/auth.js';
 import { listarEspecialidades } from './api/especialidades.js';
 import { listarMedicos } from './api/medicos.js';
 import { buscarHorarios, crearHorario } from './api/horarios.js';
-import { buscarCitasPorMedico, confirmarCita, proponerReprogramacion } from './api/citas.js';
+import { buscarCitasPorMedico, proponerReprogramacion } from './api/citas.js';
+
+const ETIQUETAS_ESTADO = {
+  PENDIENTE: 'Cita por Atender',
+  PENDIENTE_REPROGRAMACION: 'Reprogramación pendiente',
+};
+
+// "14:30:00" -> "02:30 p. m."
+function formatearHora(hora) {
+  if (!hora) return '';
+  const [h, m] = hora.split(':').map(Number);
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h >= 12 ? 'p. m.' : 'a. m.'}`;
+}
+
+// "2026-12-15" -> "15/12/2026"
+function formatearFecha(fecha) {
+  if (!fecha) return '';
+  const [a, m, d] = fecha.split('-');
+  return `${d}/${m}/${a}`;
+}
 
 function leerSesionGuardada() {
   const token = localStorage.getItem('efi_token');
@@ -72,21 +93,19 @@ function CrearHorarioForm({ cmpMedico, onCreado }) {
   const [abierto, setAbierto] = useState(false);
   const [fecha, setFecha] = useState('');
   const [horaInicio, setHoraInicio] = useState('');
-  const [horaFin, setHoraFin] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
 
   async function enviar(e) {
     e.preventDefault();
-    if (!fecha || !horaInicio || !horaFin) return;
+    if (!fecha || !horaInicio) return;
     setCargando(true);
     setError('');
     try {
-      const nuevo = await crearHorario({ cmpMedico, fecha, horaInicio, horaFin });
+      const nuevo = await crearHorario({ cmpMedico, fecha, horaInicio });
       onCreado(nuevo);
       setFecha('');
       setHoraInicio('');
-      setHoraFin('');
       setAbierto(false);
     } catch (err) {
       setError(err.mensaje);
@@ -98,7 +117,7 @@ function CrearHorarioForm({ cmpMedico, onCreado }) {
   if (!abierto) {
     return (
       <button type="button" className="btn-outline btn-small" onClick={() => setAbierto(true)}>
-        + Crear nuevo horario para este médico
+        <Plus size={14} /> Crear nuevo horario para este médico
       </button>
     );
   }
@@ -112,12 +131,8 @@ function CrearHorarioForm({ cmpMedico, onCreado }) {
           <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
         </div>
         <div>
-          <label>Hora inicio</label>
+          <label>Hora de inicio</label>
           <input type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} required />
-        </div>
-        <div>
-          <label>Hora fin</label>
-          <input type="time" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} required />
         </div>
       </div>
       <div className="crear-horario-form__row">
@@ -137,7 +152,7 @@ function CrearHorarioForm({ cmpMedico, onCreado }) {
 // Permite elegir VARIAS opciones de horario para que el paciente decida
 // cuál le conviene más.
 // -----------------------------------------------------------------------
-function FilaCita({ cita, onReprogramada, onConfirmada }) {
+function FilaCita({ cita, onReprogramada }) {
   const [abierto, setAbierto] = useState(false);
   const [horarios, setHorarios] = useState([]);
   const [idsSeleccionados, setIdsSeleccionados] = useState([]);
@@ -145,24 +160,6 @@ function FilaCita({ cita, onReprogramada, onConfirmada }) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [ok, setOk] = useState(false);
-
-  const [confirmando, setConfirmando] = useState(false);
-  const [errorConfirmar, setErrorConfirmar] = useState('');
-
-  // El paciente ya no confirma su propia cita: el área administrativa lo
-  // llama por teléfono y, una vez que contesta, confirma acá mismo.
-  async function confirmar() {
-    setConfirmando(true);
-    setErrorConfirmar('');
-    try {
-      await confirmarCita(cita.idCita);
-      onConfirmada(cita.idCita);
-    } catch (err) {
-      setErrorConfirmar(err.mensaje);
-    } finally {
-      setConfirmando(false);
-    }
-  }
 
   function cargarHorarios() {
     // El backend, con idEspecialidad + cmpMedico pero sin "fecha" exacta,
@@ -222,17 +219,17 @@ function FilaCita({ cita, onReprogramada, onConfirmada }) {
           <br />
           <span>{cita.horario.nombreEspecialidad} — {cita.horario.nombreMedico}</span>
           <br />
-          <span>{cita.horario.fecha} · {cita.horario.horaInicio}</span>
+          <span>
+            {formatearFecha(cita.horario.fecha)} · {formatearHora(cita.horario.horaInicio)}
+          </span>
           <br />
-          <span className="muted">{cita.horario.centroAsistencial} · estado: {cita.estado}</span>
+          <span className="muted">{cita.horario.centroAsistencial}</span>{' '}
+          <span className={`estado estado--${cita.estado.toLowerCase()}`}>
+            {ETIQUETAS_ESTADO[cita.estado] || cita.estado}
+          </span>
         </div>
         {!ok && (
           <div style={{ display: 'flex', gap: 8 }}>
-            {cita.estado === 'PENDIENTE' && (
-              <button type="button" className="btn-outline" onClick={confirmar} disabled={confirmando}>
-                {confirmando ? 'Confirmando...' : 'Confirmar (ya lo llamé)'}
-              </button>
-            )}
             <button type="button" className="btn-outline" onClick={abierto ? () => setAbierto(false) : abrir}>
               {abierto ? 'Cerrar' : 'Reprogramar'}
             </button>
@@ -240,7 +237,6 @@ function FilaCita({ cita, onReprogramada, onConfirmada }) {
         )}
       </div>
 
-      {errorConfirmar && <div className="error-box">{errorConfirmar}</div>}
       {ok && <div className="ok-box">Propuesta enviada. El paciente fue notificado por correo.</div>}
 
       {abierto && !ok && (
@@ -259,7 +255,9 @@ function FilaCita({ cita, onReprogramada, onConfirmada }) {
                   checked={idsSeleccionados.includes(h.idHorario)}
                   onChange={() => alternarSeleccion(h.idHorario)}
                 />
-                <span>{h.fecha} · {h.horaInicio}-{h.horaFin}</span>
+                <span>
+                  {formatearFecha(h.fecha)} · {formatearHora(h.horaInicio)}
+                </span>
               </label>
             ))}
           </div>
@@ -298,7 +296,6 @@ function CrearHorarioSeccion() {
   const [cmpMedico, setCmpMedico] = useState('');
   const [fecha, setFecha] = useState('');
   const [horaInicio, setHoraInicio] = useState('');
-  const [horaFin, setHoraFin] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [creado, setCreado] = useState(null);
@@ -322,16 +319,15 @@ function CrearHorarioSeccion() {
 
   async function enviar(e) {
     e.preventDefault();
-    if (!cmpMedico || !fecha || !horaInicio || !horaFin) return;
+    if (!cmpMedico || !fecha || !horaInicio) return;
     setCargando(true);
     setError('');
     setCreado(null);
     try {
-      const nuevo = await crearHorario({ cmpMedico, fecha, horaInicio, horaFin });
+      const nuevo = await crearHorario({ cmpMedico, fecha, horaInicio });
       setCreado(nuevo);
       setFecha('');
       setHoraInicio('');
-      setHoraFin('');
     } catch (err) {
       setError(err.mensaje);
     } finally {
@@ -342,7 +338,7 @@ function CrearHorarioSeccion() {
   if (!abierto) {
     return (
       <button type="button" className="btn-outline crear-horario-toggle" onClick={abrir}>
-        + Crear un horario nuevo
+        <Plus size={16} /> Crear un horario nuevo
       </button>
     );
   }
@@ -359,7 +355,7 @@ function CrearHorarioSeccion() {
       {error && <div className="error-box">{error}</div>}
       {creado && (
         <div className="ok-box">
-          Horario creado: {creado.fecha} · {creado.horaInicio}-{creado.horaFin} — {creado.nombreMedico}
+          Horario creado: {formatearFecha(creado.fecha)} · {formatearHora(creado.horaInicio)} — {creado.nombreMedico}
         </div>
       )}
 
@@ -390,16 +386,11 @@ function CrearHorarioSeccion() {
         </div>
 
         <div>
-          <label>Hora inicio</label>
+          <label>Hora de inicio</label>
           <input type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} required />
         </div>
 
-        <div>
-          <label>Hora fin</label>
-          <input type="time" value={horaFin} onChange={(e) => setHoraFin(e.target.value)} required />
-        </div>
-
-        <button type="submit" disabled={cargando || !cmpMedico || !fecha || !horaInicio || !horaFin}>
+        <button type="submit" disabled={cargando || !cmpMedico || !fecha || !horaInicio}>
           {cargando ? 'Creando...' : 'Crear horario'}
         </button>
       </form>
@@ -465,27 +456,24 @@ function Dashboard({ auth, onLogout }) {
     setCitas((prev) => prev.filter((c) => c.idCita !== idCita));
   }
 
-  // A diferencia de una reprogramación, una cita confirmada sigue "activa"
-  // (buscarActivasPorMedicoYRango también incluye CONFIRMADA), así que acá
-  // solo se actualiza su estado en la lista en vez de quitarla.
-  function marcarCitaConfirmada(idCita) {
-    setCitas((prev) => prev.map((c) => (c.idCita === idCita ? { ...c, estado: 'CONFIRMADA' } : c)));
-  }
-
   return (
     <div className="dashboard">
       <header className="topbar">
-        <strong>EFI — Panel Administrativo</strong>
+        <strong className="topbar__title">EFI — Panel Administrativo</strong>
         <div>
-          <span className="muted">{auth.username}</span>
-          <button type="button" className="btn-outline" onClick={onLogout}>Cerrar sesión</button>
+          <span className="topbar__user">
+            <UserRound size={16} /> {auth.username}
+          </span>
+          <button type="button" className="btn-logout" onClick={onLogout}>
+            <LogOut size={16} strokeWidth={2.4} /> Cerrar sesión
+          </button>
         </div>
       </header>
 
       <CrearHorarioSeccion />
 
       <div className="section-header">
-        <strong>Citas activas</strong>
+        <strong>Citas por atender</strong>
         <span className="muted">
           {cmpMedico ? 'Filtrando por médico' : 'Todos los médicos'} · {desde} a {hasta}
         </span>
@@ -531,13 +519,12 @@ function Dashboard({ auth, onLogout }) {
 
       {citas !== null && (
         <div className="resultados">
-          {citas.length === 0 && <p className="muted">No hay citas activas en ese rango de fechas.</p>}
+          {citas.length === 0 && <p className="muted">No hay citas pendientes en ese rango de fechas.</p>}
           {citas.map((cita) => (
             <FilaCita
               key={cita.idCita}
               cita={cita}
               onReprogramada={quitarCitaReprogramada}
-              onConfirmada={marcarCitaConfirmada}
             />
           ))}
         </div>

@@ -360,3 +360,76 @@ textarea {
 .crear-horario-seccion__header strong {
   color: var(--color-navy);
 }
+
+/* ---------------------------------------------------------------------
+   Mejoras visuales (consistentes con Mi Consulta)
+   --------------------------------------------------------------------- */
+.topbar {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 18px rgba(18, 58, 92, 0.08);
+  padding: 12px 16px;
+}
+.topbar__title {
+  font-size: 16px;
+}
+.topbar__user {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.btn-logout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #f6c4c4;
+  border-radius: var(--radius);
+  background: #fdecea;
+  color: #c62828;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 14px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.btn-logout:hover {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-white);
+}
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.btn-outline:hover:not(:disabled) {
+  background: var(--color-navy);
+  color: var(--color-white);
+}
+.estado {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.estado--pendiente {
+  background: #fff3cd;
+  color: #8a6d1a;
+}
+.estado--pendiente_reprogramacion {
+  background: #dbe9fb;
+  color: #1567b3;
+}
+.filtros select:focus,
+.filtros input:focus,
+.cita-card__form textarea:focus,
+.crear-horario-form input:focus,
+.login-card input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.25);
+}
