@@ -433,3 +433,136 @@ textarea {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px rgba(30, 136, 229, 0.25);
 }
+
+/* ---------------------------------------------------------------------
+   Reprogramación (ventana), cancelación y gestión de cupos
+   --------------------------------------------------------------------- */
+.acciones-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.acciones-panel > .crear-horario-toggle {
+  align-self: flex-start;
+}
+.ventana-info {
+  font-size: 13px;
+  background: #e3f0fc;
+  border-left: 3px solid var(--color-primary);
+  color: #1567b3;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 2px 0 8px;
+}
+.btn-danger-outline {
+  border-color: #f0b4b4;
+  color: #c62828;
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: var(--color-white);
+}
+.cancelar-box {
+  background: #fdecea;
+  border: 1px solid #f6c4c4;
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cancelar-box strong {
+  color: #c62828;
+}
+.cancelar-box p {
+  margin: 0;
+}
+.cancelar-box label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.cancelar-box textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  min-height: 50px;
+  resize: vertical;
+  font-family: inherit;
+}
+.btn-danger {
+  background: var(--color-danger);
+  color: white;
+  border: none;
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.btn-danger:disabled {
+  opacity: 0.6;
+}
+.gestion-cupos {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 18px rgba(18, 58, 92, 0.08);
+  padding: 16px;
+}
+.gestion-cupos .filtros {
+  box-shadow: none;
+  border: 1px solid var(--color-border);
+}
+.cupos-dia {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.cupos-dia__fecha {
+  background: var(--color-bg);
+  color: var(--color-navy);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.cupo-fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--color-border);
+}
+.cupo-fila__hora {
+  font-weight: 600;
+  min-width: 90px;
+}
+.cupo-fila__detalle {
+  flex: 1;
+}
+.cupo-fila__acciones {
+  display: flex;
+  gap: 6px;
+}
+.cupo-fila__acciones .btn-small {
+  margin: 0;
+}
+.cupo-fila__confirmar {
+  width: 100%;
+  margin-top: 4px;
+}
+.estado-cupo--disponible {
+  background: #d7f3e3;
+  color: #1c7a45;
+}
+.estado-cupo--reservado {
+  background: #dbe9fb;
+  color: #1567b3;
+}
+.estado-cupo--cancelado,
+.estado-cupo--bloqueado {
+  background: #f2f4f6;
+  color: var(--color-text-muted);
+}

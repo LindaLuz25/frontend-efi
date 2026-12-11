@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
-import { LogOut, Plus, UserRound } from 'lucide-react';
+import { LogOut, Plus, UserRound, Trash2, Ban, CalendarClock, X } from 'lucide-react';
 import * as authApi from './api/auth.js';
 import { listarEspecialidades } from './api/especialidades.js';
 import { listarMedicos } from './api/medicos.js';
-import { buscarHorarios, crearHorario } from './api/horarios.js';
-import { buscarCitasPorMedico, proponerReprogramacion } from './api/citas.js';
+import { crearHorario, listarCuposAdmin, eliminarCupo, cancelarCupo } from './api/horarios.js';
+import {
+  buscarCitasPorMedico,
+  proponerReprogramacion,
+  obtenerOpcionesReprogramacion,
+  cancelarCitaAdmin,
+} from './api/citas.js';
+import { fechaISO, hoyISO, maxCreacionISO, sumarMesesISO, horaActual, yaPaso } from './fechas.js';
 
 const ETIQUETAS_ESTADO = {
   PENDIENTE: 'Cita por Atender',
@@ -89,7 +95,9 @@ function Login({ onLogin }) {
 // para tener con qué ofrecer opciones cuando no hay suficientes horarios
 // disponibles ya cargados. Al crearse, se agrega a la lista de opciones.
 // -----------------------------------------------------------------------
-function CrearHorarioForm({ cmpMedico, onCreado }) {
+// min / max: rango de fechas permitido (en reprogramación, la ventana del
+// mes siguiente). El calendario deshabilita los días fuera del rango.
+function CrearHorarioForm({ cmpMedico, onCreado, min, max }) {
   const [abierto, setAbierto] = useState(false);
   const [fecha, setFecha] = useState('');
   const [horaInicio, setHoraInicio] = useState('');
@@ -99,6 +107,10 @@ function CrearHorarioForm({ cmpMedico, onCreado }) {
   async function enviar(e) {
     e.preventDefault();
     if (!fecha || !horaInicio) return;
+    if (yaPaso(fecha, horaInicio)) {
+      setError('Esa fecha y hora ya pasaron.');
+      return;
+    }
     setCargando(true);
     setError('');
     try {
@@ -128,11 +140,17 @@ function CrearHorarioForm({ cmpMedico, onCreado }) {
       <div className="crear-horario-form__row">
         <div>
           <label>Fecha</label>
-          <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+          <input type="date" value={fecha} min={min} max={max} onChange={(e) => setFecha(e.target.value)} required />
         </div>
         <div>
           <label>Hora de inicio</label>
-          <input type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} required />
+          <input
+            type="time"
+            value={horaInicio}
+            min={fecha === hoyISO() ? horaActual() : undefined}
+            onChange={(e) => setHoraInicio(e.target.value)}
+            required
+          />
         </div>
       </div>
       <div className="crear-horario-form__row">
@@ -152,27 +170,43 @@ function CrearHorarioForm({ cmpMedico, onCreado }) {
 // Permite elegir VARIAS opciones de horario para que el paciente decida
 // cuál le conviene más.
 // -----------------------------------------------------------------------
-function FilaCita({ cita, onReprogramada }) {
+function FilaCita({ cita, onReprogramada, onCancelada }) {
   const [abierto, setAbierto] = useState(false);
   const [horarios, setHorarios] = useState([]);
+  const [ventana, setVentana] = useState(null); // { desde, hasta }
+  const [cancelando, setCancelando] = useState(false);
+  const [motivoCancelacion, setMotivoCancelacion] = useState('');
+  const [enviandoCancelacion, setEnviandoCancelacion] = useState(false);
   const [idsSeleccionados, setIdsSeleccionados] = useState([]);
   const [motivo, setMotivo] = useState('');
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
   const [ok, setOk] = useState(false);
 
+  // Las reprogramaciones se ofrecen en el mes siguiente al de la cita, sin
+  // su primer día hábil. El backend calcula esa ventana y devuelve solo los
+  // cupos libres y futuros del mismo médico dentro de ella.
   function cargarHorarios() {
-    // El backend, con idEspecialidad + cmpMedico pero sin "fecha" exacta,
-    // ignora cmpMedico y devuelve TODA la especialidad (ver HorarioServiceImpl):
-    // filtramos acá al médico de la cita para que las opciones sean con el
-    // mismo médico, solo que en otra fecha/hora.
-    return buscarHorarios({ idEspecialidad: cita.horario.idEspecialidad })
-      .then((data) =>
-        setHorarios(
-          data.filter((h) => h.cmpMedico === cita.horario.cmpMedico && h.idHorario !== cita.horario.idHorario)
-        )
-      )
+    return obtenerOpcionesReprogramacion(cita.idCita)
+      .then((data) => {
+        setVentana({ desde: data.desde, hasta: data.hasta });
+        setHorarios(data.horarios);
+      })
       .catch((err) => setError(err.mensaje));
+  }
+
+  async function confirmarCancelacion(e) {
+    e.preventDefault();
+    setEnviandoCancelacion(true);
+    setError('');
+    try {
+      await cancelarCitaAdmin(cita.idCita, motivoCancelacion.trim());
+      onCancelada(cita.idCita);
+    } catch (err) {
+      setError(err.mensaje);
+    } finally {
+      setEnviandoCancelacion(false);
+    }
   }
 
   function abrir() {
@@ -229,13 +263,50 @@ function FilaCita({ cita, onReprogramada }) {
           </span>
         </div>
         {!ok && (
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" className="btn-outline" onClick={abierto ? () => setAbierto(false) : abrir}>
-              {abierto ? 'Cerrar' : 'Reprogramar'}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {cita.estado === 'PENDIENTE' && (
+              <button type="button" className="btn-outline" onClick={abierto ? () => setAbierto(false) : abrir}>
+                <CalendarClock size={15} /> {abierto ? 'Cerrar' : 'Reprogramar'}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-outline btn-danger-outline"
+              onClick={() => {
+                setCancelando((v) => !v);
+                setAbierto(false);
+              }}
+            >
+              <Ban size={15} /> Cancelar cita
             </button>
           </div>
         )}
       </div>
+
+      {error && !abierto && <div className="error-box">{error}</div>}
+
+      {cancelando && !ok && (
+        <form className="cancelar-box" onSubmit={confirmarCancelacion}>
+          <strong>¿Cancelar la cita de {cita.nombrePaciente}?</strong>
+          <p className="muted">
+            Se le avisará por correo y el cupo quedará cancelado (no se volverá a ofrecer).
+          </p>
+          <label>Motivo (se incluye en el correo)</label>
+          <textarea
+            value={motivoCancelacion}
+            onChange={(e) => setMotivoCancelacion(e.target.value)}
+            placeholder="Ej: el médico no atenderá ese día"
+          />
+          <div className="crear-horario-form__row">
+            <button type="submit" className="btn-danger" disabled={enviandoCancelacion}>
+              {enviandoCancelacion ? 'Cancelando...' : 'Sí, cancelar cita'}
+            </button>
+            <button type="button" className="btn-outline btn-small" onClick={() => setCancelando(false)}>
+              No
+            </button>
+          </div>
+        </form>
+      )}
 
       {ok && <div className="ok-box">Propuesta enviada. El paciente fue notificado por correo.</div>}
 
@@ -244,8 +315,14 @@ function FilaCita({ cita, onReprogramada }) {
           {error && <div className="error-box">{error}</div>}
 
           <label>Opciones de horario a ofrecer (elige una o varias)</label>
-          {horarios.length === 0 && (
-            <p className="muted">No hay otros horarios disponibles para este médico por ahora.</p>
+          {ventana && (
+            <p className="ventana-info">
+              Solo se ofrecen cupos del mes siguiente a la cita: del <strong>{formatearFecha(ventana.desde)}</strong> al{' '}
+              <strong>{formatearFecha(ventana.hasta)}</strong> (el primer día hábil del mes no se ofrece).
+            </p>
+          )}
+          {ventana && horarios.length === 0 && (
+            <p className="muted">No hay cupos libres de este médico en ese periodo. Puedes crear uno abajo.</p>
           )}
           <div className="opciones-horario__lista">
             {horarios.map((h) => (
@@ -262,7 +339,14 @@ function FilaCita({ cita, onReprogramada }) {
             ))}
           </div>
 
-          <CrearHorarioForm cmpMedico={cita.horario.cmpMedico} onCreado={horarioRecienCreado} />
+          {ventana && (
+            <CrearHorarioForm
+              cmpMedico={cita.horario.cmpMedico}
+              onCreado={horarioRecienCreado}
+              min={ventana.desde}
+              max={ventana.hasta}
+            />
+          )}
 
           <label>Motivo</label>
           <textarea
@@ -275,7 +359,7 @@ function FilaCita({ cita, onReprogramada }) {
           <button type="submit" disabled={cargando || idsSeleccionados.length === 0 || !motivo.trim()}>
             {cargando
               ? 'Enviando...'
-              : `Proponer reprogramación (${idsSeleccionados.length} opción${idsSeleccionados.length === 1 ? '' : 'es'})`}
+              : `Proponer reprogramación (${idsSeleccionados.length} ${idsSeleccionados.length === 1 ? 'opción' : 'opciones'})`}
           </button>
         </form>
       )}
@@ -320,6 +404,10 @@ function CrearHorarioSeccion() {
   async function enviar(e) {
     e.preventDefault();
     if (!cmpMedico || !fecha || !horaInicio) return;
+    if (yaPaso(fecha, horaInicio)) {
+      setError('Esa fecha y hora ya pasaron.');
+      return;
+    }
     setCargando(true);
     setError('');
     setCreado(null);
@@ -382,18 +470,242 @@ function CrearHorarioSeccion() {
 
         <div>
           <label>Fecha</label>
-          <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+          {/* Desde hoy hasta 4 meses adelante: los demás días quedan deshabilitados */}
+          <input
+            type="date"
+            value={fecha}
+            min={hoyISO()}
+            max={maxCreacionISO()}
+            onChange={(e) => setFecha(e.target.value)}
+            required
+          />
         </div>
 
         <div>
           <label>Hora de inicio</label>
-          <input type="time" value={horaInicio} onChange={(e) => setHoraInicio(e.target.value)} required />
+          <input
+            type="time"
+            value={horaInicio}
+            min={fecha === hoyISO() ? horaActual() : undefined}
+            onChange={(e) => setHoraInicio(e.target.value)}
+            required
+          />
         </div>
 
         <button type="submit" disabled={cargando || !cmpMedico || !fecha || !horaInicio}>
           {cargando ? 'Creando...' : 'Crear horario'}
         </button>
       </form>
+    </div>
+  );
+}
+
+// -----------------------------------------------------------------------
+// GESTIONAR CUPOS de un médico:
+//  - Cupo libre sin historial  -> Eliminar (se borra de la BD).
+//  - Cupo libre con historial  -> Cancelar cupo (no se puede borrar).
+//  - Cupo con asegurado        -> Cancelar cita (se avisa por correo).
+//  - Cupo ofrecido en una reprogramación -> solo informativo.
+// -----------------------------------------------------------------------
+const ETIQUETAS_CUPO = {
+  DISPONIBLE: 'Disponible',
+  RESERVADO: 'Asignado',
+  CANCELADO: 'Cancelado',
+  BLOQUEADO: 'Bloqueado',
+};
+
+function GestionCuposSeccion() {
+  const [abierto, setAbierto] = useState(false);
+  const [especialidades, setEspecialidades] = useState([]);
+  const [idEspecialidad, setIdEspecialidad] = useState('');
+  const [medicos, setMedicos] = useState([]);
+  const [cmpMedico, setCmpMedico] = useState('');
+  const [desde, setDesde] = useState(hoyISO());
+  const [hasta, setHasta] = useState(sumarMesesISO(1));
+  const [cupos, setCupos] = useState(null);
+  const [buscando, setBuscando] = useState(false);
+  const [error, setError] = useState('');
+  const [mensaje, setMensaje] = useState('');
+  // Acción pendiente de confirmar: { tipo: 'eliminar' | 'cancelarCupo' | 'cancelarCita', cupo }
+  const [confirmar, setConfirmar] = useState(null);
+  const [motivo, setMotivo] = useState('');
+  const [procesando, setProcesando] = useState(false);
+
+  function abrir() {
+    setAbierto(true);
+    if (especialidades.length === 0) listarEspecialidades().then(setEspecialidades).catch(() => {});
+  }
+
+  function elegirEspecialidad(id) {
+    setIdEspecialidad(id);
+    setCmpMedico('');
+    setMedicos([]);
+    setCupos(null);
+    if (!id) return;
+    listarMedicos(Number(id)).then(setMedicos).catch(() => {});
+  }
+
+  async function buscar(e) {
+    if (e) e.preventDefault();
+    if (!cmpMedico) return;
+    setBuscando(true);
+    setError('');
+    try {
+      setCupos(await listarCuposAdmin({ cmpMedico, desde, hasta }));
+    } catch (err) {
+      setError(err.mensaje);
+    } finally {
+      setBuscando(false);
+    }
+  }
+
+  async function ejecutar() {
+    const { tipo, cupo } = confirmar;
+    setProcesando(true);
+    setError('');
+    setMensaje('');
+    try {
+      if (tipo === 'eliminar') {
+        await eliminarCupo(cupo.idHorario);
+        setMensaje(`Cupo del ${formatearFecha(cupo.fecha)} · ${formatearHora(cupo.horaInicio)} eliminado.`);
+      } else if (tipo === 'cancelarCupo') {
+        await cancelarCupo(cupo.idHorario);
+        setMensaje(`Cupo del ${formatearFecha(cupo.fecha)} · ${formatearHora(cupo.horaInicio)} cancelado.`);
+      } else {
+        await cancelarCitaAdmin(cupo.idCita, motivo.trim());
+        setMensaje(`Cita de ${cupo.pacienteAsignado} cancelada. Se le avisó por correo.`);
+      }
+      setConfirmar(null);
+      setMotivo('');
+      await buscar();
+    } catch (err) {
+      setError(err.mensaje);
+    } finally {
+      setProcesando(false);
+    }
+  }
+
+  if (!abierto) {
+    return (
+      <button type="button" className="btn-outline crear-horario-toggle" onClick={abrir}>
+        <CalendarClock size={16} /> Gestionar cupos
+      </button>
+    );
+  }
+
+  // Agrupa los cupos por fecha
+  const porFecha = [];
+  (cupos || []).forEach((c) => {
+    const ultimo = porFecha[porFecha.length - 1];
+    if (ultimo && ultimo.fecha === c.fecha) ultimo.items.push(c);
+    else porFecha.push({ fecha: c.fecha, items: [c] });
+  });
+
+  return (
+    <div className="crear-horario-seccion gestion-cupos">
+      <div className="crear-horario-seccion__header">
+        <strong>Gestionar cupos de un médico</strong>
+        <button type="button" className="btn-outline btn-small" onClick={() => setAbierto(false)}>
+          <X size={14} /> Cerrar
+        </button>
+      </div>
+      <p className="muted">
+        Los cupos libres que nunca se usaron se pueden eliminar. Los que tienen historial se cancelan. Si el cupo
+        tiene un asegurado, se cancela su cita y se le avisa por correo.
+      </p>
+
+      {error && <div className="error-box">{error}</div>}
+      {mensaje && <div className="ok-box">{mensaje}</div>}
+
+      <form className="filtros" onSubmit={buscar}>
+        <div>
+          <label>Especialidad</label>
+          <select value={idEspecialidad} onChange={(e) => elegirEspecialidad(e.target.value)} required>
+            <option value="">Selecciona...</option>
+            {especialidades.map((esp) => (
+              <option key={esp.idEspecialidad} value={esp.idEspecialidad}>{esp.nombre}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label>Médico</label>
+          <select value={cmpMedico} onChange={(e) => setCmpMedico(e.target.value)} required disabled={!idEspecialidad}>
+            <option value="">Selecciona...</option>
+            {medicos.map((m) => (
+              <option key={m.cmp} value={m.cmp}>{m.nombreCompleto}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label>Desde</label>
+          <input type="date" value={desde} min={hoyISO()} max={maxCreacionISO()} onChange={(e) => setDesde(e.target.value)} required />
+        </div>
+        <div>
+          <label>Hasta</label>
+          <input type="date" value={hasta} min={desde} max={maxCreacionISO()} onChange={(e) => setHasta(e.target.value)} required />
+        </div>
+        <button type="submit" disabled={buscando || !cmpMedico}>
+          {buscando ? 'Buscando...' : 'Ver cupos'}
+        </button>
+      </form>
+
+      {cupos !== null && cupos.length === 0 && <p className="muted">Este médico no tiene cupos en ese rango.</p>}
+
+      {porFecha.map(({ fecha, items }) => (
+        <div key={fecha} className="cupos-dia">
+          <div className="cupos-dia__fecha">{formatearFecha(fecha)}</div>
+          {items.map((c) => (
+            <div key={c.idHorario} className="cupo-fila">
+              <span className="cupo-fila__hora">{formatearHora(c.horaInicio)}</span>
+              <span className={`estado estado-cupo--${c.estado.toLowerCase()}`}>{ETIQUETAS_CUPO[c.estado] || c.estado}</span>
+              <span className="cupo-fila__detalle muted">
+                {c.pacienteAsignado || (c.opcionDeReprogramacion ? 'Ofrecido en una propuesta de reprogramación' : '')}
+              </span>
+              <span className="cupo-fila__acciones">
+                {c.eliminable && (
+                  <button type="button" className="btn-outline btn-small btn-danger-outline" onClick={() => setConfirmar({ tipo: 'eliminar', cupo: c })}>
+                    <Trash2 size={14} /> Eliminar
+                  </button>
+                )}
+                {c.cancelable && (
+                  <button type="button" className="btn-outline btn-small" onClick={() => setConfirmar({ tipo: 'cancelarCupo', cupo: c })}>
+                    <Ban size={14} /> Cancelar cupo
+                  </button>
+                )}
+                {c.idCita && (
+                  <button type="button" className="btn-outline btn-small btn-danger-outline" onClick={() => setConfirmar({ tipo: 'cancelarCita', cupo: c })}>
+                    <Ban size={14} /> Cancelar cita
+                  </button>
+                )}
+              </span>
+
+              {confirmar && confirmar.cupo.idHorario === c.idHorario && (
+                <div className="cancelar-box cupo-fila__confirmar">
+                  <strong>
+                    {confirmar.tipo === 'eliminar' && '¿Eliminar este cupo? Se borrará definitivamente.'}
+                    {confirmar.tipo === 'cancelarCupo' && '¿Cancelar este cupo? Ya no se ofrecerá a nadie.'}
+                    {confirmar.tipo === 'cancelarCita' && `¿Cancelar la cita de ${c.pacienteAsignado}? Se le avisará por correo.`}
+                  </strong>
+                  {confirmar.tipo === 'cancelarCita' && (
+                    <>
+                      <label>Motivo (se incluye en el correo)</label>
+                      <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ej: el médico no atenderá ese día" />
+                    </>
+                  )}
+                  <div className="crear-horario-form__row">
+                    <button type="button" className="btn-danger" onClick={ejecutar} disabled={procesando}>
+                      {procesando ? 'Procesando...' : 'Sí, confirmar'}
+                    </button>
+                    <button type="button" className="btn-outline btn-small" onClick={() => setConfirmar(null)}>
+                      No
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -411,8 +723,8 @@ function Dashboard({ auth, onLogout }) {
   // Por defecto se ve el mes actual completo (todos los médicos); el
   // filtro de especialidad/médico y las fechas quedan editables para
   // acotar la búsqueda cuando el administrativo lo necesite.
-  const primerDiaMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().slice(0, 10);
-  const ultimoDiaMes = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).toISOString().slice(0, 10);
+  const primerDiaMes = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+  const ultimoDiaMes = fechaISO(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0));
   const [desde, setDesde] = useState(primerDiaMes);
   const [hasta, setHasta] = useState(ultimoDiaMes);
 
@@ -470,7 +782,10 @@ function Dashboard({ auth, onLogout }) {
         </div>
       </header>
 
-      <CrearHorarioSeccion />
+      <div className="acciones-panel">
+        <CrearHorarioSeccion />
+        <GestionCuposSeccion />
+      </div>
 
       <div className="section-header">
         <strong>Citas por atender</strong>
@@ -525,6 +840,7 @@ function Dashboard({ auth, onLogout }) {
               key={cita.idCita}
               cita={cita}
               onReprogramada={quitarCitaReprogramada}
+              onCancelada={quitarCitaReprogramada}
             />
           ))}
         </div>

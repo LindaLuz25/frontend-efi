@@ -12,3 +12,18 @@ export function buscarHorarios(params) {
 export function crearHorario({ cmpMedico, fecha, horaInicio }) {
   return client.post('/api/v1/horarios', { cmpMedico, fecha, horaInicio }).then((r) => r.data);
 }
+
+// Gestionar cupos: cupos futuros de un médico en un rango (todos los estados).
+export function listarCuposAdmin({ cmpMedico, desde, hasta }) {
+  return client.get('/api/v1/horarios/admin', { params: { cmpMedico, desde, hasta } }).then((r) => r.data);
+}
+
+// Borra de la BD un cupo libre que nunca fue usado.
+export function eliminarCupo(idHorario) {
+  return client.delete(`/api/v1/horarios/${idHorario}`);
+}
+
+// Cancela un cupo libre que no se puede borrar porque tiene historial.
+export function cancelarCupo(idHorario) {
+  return client.patch(`/api/v1/horarios/${idHorario}/cancelar`);
+}

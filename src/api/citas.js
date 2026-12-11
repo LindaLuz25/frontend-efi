@@ -15,6 +15,17 @@ export function buscarCitasPorMedico(cmpMedico, desde, hasta) {
 // que es lo que Spring espera para bindear un List<Long> — se arma a mano
 // con URLSearchParams porque la serialización de arrays de axios por
 // defecto no genera ese formato.
+// Ventana permitida (mes siguiente al de la cita, sin su primer día hábil)
+// y cupos libres del mismo médico dentro de esa ventana.
+export function obtenerOpcionesReprogramacion(idCita) {
+  return client.get(`/api/v1/citas/${idCita}/opciones-reprogramacion`).then((r) => r.data);
+}
+
+// Cancela una cita asignada a un asegurado (se le avisa por correo).
+export function cancelarCitaAdmin(idCita, motivo) {
+  return client.patch(`/api/v1/citas/${idCita}/cancelar-admin`, null, { params: { motivo } }).then((r) => r.data);
+}
+
 export function proponerReprogramacion(idCita, idsHorarios, motivo) {
   const params = new URLSearchParams();
   idsHorarios.forEach((id) => params.append('idsHorarios', id));
