@@ -91,81 +91,6 @@ function Login({ onLogin }) {
 }
 
 // -----------------------------------------------------------------------
-// MINI FORMULARIO: crear un nuevo horario (cupo) para el médico de la cita,
-// para tener con qué ofrecer opciones cuando no hay suficientes horarios
-// disponibles ya cargados. Al crearse, se agrega a la lista de opciones.
-// -----------------------------------------------------------------------
-// min / max: rango de fechas permitido (en reprogramación, la ventana del
-// mes siguiente). El calendario deshabilita los días fuera del rango.
-function CrearHorarioForm({ cmpMedico, onCreado, min, max }) {
-  const [abierto, setAbierto] = useState(false);
-  const [fecha, setFecha] = useState('');
-  const [horaInicio, setHoraInicio] = useState('');
-  const [cargando, setCargando] = useState(false);
-  const [error, setError] = useState('');
-
-  async function enviar(e) {
-    e.preventDefault();
-    if (!fecha || !horaInicio) return;
-    if (yaPaso(fecha, horaInicio)) {
-      setError('Esa fecha y hora ya pasaron.');
-      return;
-    }
-    setCargando(true);
-    setError('');
-    try {
-      const nuevo = await crearHorario({ cmpMedico, fecha, horaInicio });
-      onCreado(nuevo);
-      setFecha('');
-      setHoraInicio('');
-      setAbierto(false);
-    } catch (err) {
-      setError(err.mensaje);
-    } finally {
-      setCargando(false);
-    }
-  }
-
-  if (!abierto) {
-    return (
-      <button type="button" className="btn-outline btn-small" onClick={() => setAbierto(true)}>
-        <Plus size={14} /> Crear nuevo horario para este médico
-      </button>
-    );
-  }
-
-  return (
-    <form className="crear-horario-form" onSubmit={enviar}>
-      {error && <div className="error-box">{error}</div>}
-      <div className="crear-horario-form__row">
-        <div>
-          <label>Fecha</label>
-          <input type="date" value={fecha} min={min} max={max} onChange={(e) => setFecha(e.target.value)} required />
-        </div>
-        <div>
-          <label>Hora de inicio</label>
-          <input
-            type="time"
-            value={horaInicio}
-            min={fecha === hoyISO() ? horaActual() : undefined}
-            onChange={(e) => setHoraInicio(e.target.value)}
-            required
-          />
-        </div>
-      </div>
-      <div className="crear-horario-form__row">
-        <button type="submit" disabled={cargando}>
-          {cargando ? 'Creando...' : 'Crear horario'}
-        </button>
-        <button type="button" className="btn-outline btn-small" onClick={() => setAbierto(false)}>
-          Cancelar
-        </button>
-      </div>
-    </form>
-  );
-}
-
-// -----------------------------------------------------------------------
 // FILA DE CITA + FORMULARIO DE REPROGRAMACIÓN (se expande debajo de la fila)
 // Permite elegir VARIAS opciones de horario para que el paciente decida
 // cuál le conviene más.
@@ -220,13 +145,6 @@ function FilaCita({ cita, onReprogramada, onCancelada }) {
     setIdsSeleccionados((prev) =>
       prev.includes(idHorario) ? prev.filter((id) => id !== idHorario) : [...prev, idHorario]
     );
-  }
-
-  function horarioRecienCreado(nuevo) {
-    // Lo agrega a la lista y lo deja pre-seleccionado, para no obligar al
-    // administrativo a volver a buscarlo entre todos los horarios.
-    setHorarios((prev) => [...prev, nuevo].sort((a, b) => (a.fecha + a.horaInicio).localeCompare(b.fecha + b.horaInicio)));
-    setIdsSeleccionados((prev) => [...prev, nuevo.idHorario]);
   }
 
   async function enviar(e) {
@@ -314,15 +232,9 @@ function FilaCita({ cita, onReprogramada, onCancelada }) {
         <form className="cita-card__form" onSubmit={enviar}>
           {error && <div className="error-box">{error}</div>}
 
-          <label>Opciones de horario a ofrecer (elige una o varias)</label>
-          {ventana && (
-            <p className="ventana-info">
-              Solo se ofrecen cupos del mes siguiente a la cita: del <strong>{formatearFecha(ventana.desde)}</strong> al{' '}
-              <strong>{formatearFecha(ventana.hasta)}</strong> (el primer día hábil del mes no se ofrece).
-            </p>
-          )}
+          <label>Opciones de horario a ofrecer</label>
           {ventana && horarios.length === 0 && (
-            <p className="muted">No hay cupos libres de este médico en ese periodo. Puedes crear uno abajo.</p>
+            <p className="muted">No hay cupos libres de este médico en ese periodo.</p>
           )}
           <div className="opciones-horario__lista">
             {horarios.map((h) => (
@@ -338,15 +250,6 @@ function FilaCita({ cita, onReprogramada, onCancelada }) {
               </label>
             ))}
           </div>
-
-          {ventana && (
-            <CrearHorarioForm
-              cmpMedico={cita.horario.cmpMedico}
-              onCreado={horarioRecienCreado}
-              min={ventana.desde}
-              max={ventana.hasta}
-            />
-          )}
 
           <label>Motivo</label>
           <textarea
