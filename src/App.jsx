@@ -109,8 +109,8 @@ function FilaCita({ cita, onReprogramada, onCancelada }) {
   const [ok, setOk] = useState(false);
 
   // Las reprogramaciones se ofrecen en el mes siguiente al de la cita, sin
-  // su primer día hábil. El backend calcula esa ventana y devuelve solo los
-  // cupos libres y futuros del mismo médico dentro de ella.
+  // su primer día hábil. El backend calcula esa ventana y devuelve los
+  // cupos libres y futuros de todos los médicos de la misma especialidad.
   function cargarHorarios() {
     return obtenerOpcionesReprogramacion(cita.idCita)
       .then((data) => {
@@ -234,7 +234,7 @@ function FilaCita({ cita, onReprogramada, onCancelada }) {
 
           <label>Opciones de horario a ofrecer</label>
           {ventana && horarios.length === 0 && (
-            <p className="muted">No hay cupos libres de este médico en ese periodo.</p>
+            <p className="muted">No hay cupos libres de esta especialidad en ese periodo.</p>
           )}
           <div className="opciones-horario__lista">
             {horarios.map((h) => (
@@ -244,8 +244,16 @@ function FilaCita({ cita, onReprogramada, onCancelada }) {
                   checked={idsSeleccionados.includes(h.idHorario)}
                   onChange={() => alternarSeleccion(h.idHorario)}
                 />
-                <span>
-                  {formatearFecha(h.fecha)} · {formatearHora(h.horaInicio)}
+                <span className="opcion-horario__texto">
+                  <span>
+                    {formatearFecha(h.fecha)} · {formatearHora(h.horaInicio)}
+                  </span>
+                  <span className="opcion-horario__medico">
+                    <UserRound size={13} /> {h.nombreMedico}
+                    {h.cmpMedico === cita.horario.cmpMedico && (
+                      <span className="opcion-horario__actual">médico actual</span>
+                    )}
+                  </span>
                 </span>
               </label>
             ))}

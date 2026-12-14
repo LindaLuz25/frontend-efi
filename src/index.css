@@ -566,3 +566,25 @@ textarea {
   background: #f2f4f6;
   color: var(--color-text-muted);
 }
+
+/* Opciones de reprogramación: fecha/hora + médico */
+.opcion-horario__texto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+.opcion-horario__medico {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-text-muted);
+}
+.opcion-horario__actual {
+  background: #e3f0fc;
+  color: #1567b3;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
